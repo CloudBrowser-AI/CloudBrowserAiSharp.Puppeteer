@@ -7,11 +7,13 @@
     <PackageDescription>Client for connection with CloudBrowser.</PackageDescription>
     <PackageTags>puppeteersharp cloudbrowser connector</PackageTags>
     <Platforms>AnyCPU;x64</Platforms>
+    <!-- Keep the DLL CPU-neutral, also when a build passes a runtime identifier or a CPU platform. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="CloudBrowserAiSharp" Version="0.0.12" />
+    <PackageReference Include="CloudBrowserAiSharp" Version="0.0.14" />
     <PackageReference Include="PuppeteerSharp" Version="25.4.0" />
   </ItemGroup>
 
