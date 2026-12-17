@@ -13,14 +13,17 @@ env:
   RESTORE_SOURCES: --source https://api.nuget.org/v3/index.json
   CONFIGURATION: Release
   FRAMEWORK: net8.0
-  RUNTIME: linux-x64
+  # Do not pass a runtime identifier (-r/--runtime): it makes the DLL x64-only, and arm64 processes cannot load it.
   ADDITIONAL_PROPERTIES: ""
 
 jobs:
   generate-nuget-and-push:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for nuget.org Trusted Publishing
+
     steps:
       - name: Checkout code
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -67,7 +70,6 @@ jobs:
         run: |
           dotnet restore /property:Configuration=${{ env.CONFIGURATION }} \
                          /property:TargetFramework=${{ env.FRAMEWORK }} \
-                         --runtime ${{ env.RUNTIME }} \
                          ${{ env.DOTNET_CSPROJ }} ${{ env.RESTORE_SOURCES }}
 
       - name: Build
@@ -78,7 +80,6 @@ jobs:
           fi
 
           dotnet build -f ${{ env.FRAMEWORK }} \
-                       -r ${{ env.RUNTIME }} \
                        ${{ env.DOTNET_CSPROJ }} \
                        /property:Configuration=${{ env.CONFIGURATION }} \
                        ${{ env.ADDITIONAL_PROPERTIES }} \
@@ -90,7 +91,14 @@ jobs:
           mkdir -p nupkg-tmp
           mv $(dirname ${{ env.DOTNET_CSPROJ }})/bin/${{ env.CONFIGURATION }}/* nupkg-tmp/
 
+      # Trusted Publishing: nuget.org gives a temporary API key (valid 1 hour) for this run. No stored key.
+      - name: NuGet login (OIDC to a temporary API key)
+        id: nuget_login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: cloudbrowser
+
       - name: Publish package to NuGet.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.nuget_login.outputs.NUGET_API_KEY }}
         run: dotnet nuget push ./nupkg-tmp/*.nupkg --source https://api.nuget.org/v3/index.json --api-key $NUGET_API_KEY
